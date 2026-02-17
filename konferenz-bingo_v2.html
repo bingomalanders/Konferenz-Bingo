@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Konferenz-Bingo</title>
+  <meta name="theme-color" content="#111111" />
+  <style>
+    :root{
+      --bg:#0f0f10; --card:#17171a; --muted:#a6a6ad; --text:#f2f2f4;
+      --accent:#ffffff; --hit:#2a2a30; --hitBorder:#d9d9de;
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg); color: var(--text);
+      display:flex; justify-content:center;
+    }
+    .wrap{width:min(980px, 100%); padding:16px 14px 28px}
+    header{
+      display:flex; gap:12px; align-items:flex-end; justify-content:space-between;
+      margin-bottom:12px;
+    }
+    h1{font-size:18px; margin:0; letter-spacing:0.2px}
+    .sub{color:var(--muted); font-size:12px; margin-top:4px}
+    .panel{
+      background:var(--card); border-radius:var(--radius);
+      padding:12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+      box-shadow: 0 10px 26px rgba(0,0,0,.25);
+    }
+    .panel .group{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+    label{font-size:12px; color:var(--muted)}
+    select, input[type="text"]{
+      background:#101012; color:var(--text); border:1px solid #2b2b31;
+      border-radius:12px; padding:10px 10px; font-size:14px;
+      outline:none;
+    }
+    input[type="text"]{width:min(200px, 100%)}
+    button{
+      background:var(--accent); color:#111; border:0; border-radius:12px;
+      padding:10px 12px; font-size:14px; font-weight:600;
+      cursor:pointer;
+    }
+    button.secondary{
+      background:#101012; color:var(--text); border:1px solid #2b2b31;
+      font-weight:600;
+    }
+    .gridWrap{margin-top:12px}
+    .grid{
+      display:grid;
+      gap:10px;
+      margin-top:12px;
+    }
+
+    /* Kacheln quadratisch + responsive */
+    .cell{
+      background:var(--card);
+      border:1px solid #2b2b31;
+      border-radius:14px;
+      padding:10px;
+
+      aspect-ratio: 1 / 1;
+      min-height: clamp(72px, 18vw, 140px);
+
+      display:flex; align-items:center; justify-content:center;
+      text-align:center;
+      user-select:none;
+      line-height:1.25;
+
+      /* Basis-Schriftgröße – wird per JS automatisch reduziert, falls nötig */
+      font-size:13.5px;
+
+      box-shadow: 0 10px 26px rgba(0,0,0,.18);
+      transition: transform .06s ease, background .12s ease, border-color .12s ease;
+
+      overflow:hidden;
+      word-break: break-word;
+      hyphens: auto;
+    }
+    .cell:active{transform: scale(0.99)}
+    .cell.hit{
+      background:var(--hit);
+      border-color: var(--hitBorder);
+      outline: 2px solid rgba(255,255,255,.14);
+    }
+    .footer{
+      margin-top:10px; color:var(--muted); font-size:12px; line-height:1.35;
+    }
+    .pill{
+      display:inline-flex; gap:8px; align-items:center;
+      padding:6px 10px; border-radius:999px;
+      border:1px solid #2b2b31; background:#101012; color:var(--muted);
+      font-size:12px;
+    }
+    .spacer{flex:1}
+
+    @media (max-width: 420px){
+      input[type="text"]{width: 100%;}
+      .panel{gap:8px}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="headline">Der Gewinner sagt heute: „…“</h1>
+        <div class="sub">Tippen = markieren. „Neues Spielfeld“ mischt alles neu.</div>
+      </div>
+      <div class="pill" id="statusPill">—</div>
+    </header>
+
+    <div class="panel">
+      <div class="group">
+        <label for="size">Feldgröße</label>
+        <select id="size">
+          <option value="4">4×4</option>
+          <option value="5" selected>5×5</option>
+        </select>
+      </div>
+
+      <div class="group">
+        <label>Wer wird heute etwas sagen?</label>
+        <input id="c1" type="text" maxlength="70" placeholder="Name 1" />
+        <input id="c2" type="text" maxlength="70" placeholder="Name 2" />
+        <input id="c3" type="text" maxlength="70" placeholder="Name 3" />
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="group">
+        <button id="newBtn">Neues Spielfeld</button>
+        <button class="secondary" id="clearBtn">Markierungen löschen</button>
+      </div>
+    </div>
+
+    <div class="gridWrap">
+      <div class="grid" id="grid"></div>
+      <div class="footer">
+        Tipp: Auf iPhone/Android kannst du die Seite „Zum Home-Bildschirm“ hinzufügen (wirkt dann wie eine App).
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE_PHRASES = [
+      "Das nehmen wir mal mit.",
+      "Können wir das in eine AG auslagern?",
+      "Dafür gibt es leider keine Ressourcen.",
+      "Da müssen wir alle an einem Strang ziehen.",
+      "Wir brauchen dafür ein einheitliches Vorgehen.",
+      "Das ist historisch gewachsen.",
+      "Können wir das bitte parken?",
+      "Das klären wir im kleinen Kreis.",
+      "Dafür sind wir nicht zuständig.",
+      "Das ist ein wichtiger Punkt.",
+      "Bitte einmal kurz in den Chat schreiben.",
+      "Wir sollten das nochmal evaluieren.",
+      "Das ist ein Thema für die nächste Sitzung.",
+      "Dazu gibt es unterschiedliche Perspektiven.",
+      "Wir müssen die Eltern besser abholen.",
+      "Wir müssen die Schülerinnen und Schüler mitnehmen.",
+      "Das ist wirklich komplex.",
+      "Das haben wir schon immer so gemacht.",
+      "Da gibt es ein Missverständnis.",
+      "Ich höre da auch Bauchschmerzen.",
+      "Das ist eine Frage der Kommunikation.",
+      "Lasst uns das strukturiert angehen.",
+      "Wir brauchen klare Zuständigkeiten.",
+      "Wer übernimmt das Protokoll?",
+      "Das ist nicht ideal, aber wir machen das jetzt so.",
+      "Können wir dafür eine kurze Abfrage machen?",
+      "Das müssen wir priorisieren.",
+      "Da sind wir nicht beschlussfähig.",
+      "Das ist eine Frage der Haltung.",
+      "Bitte nicht in Details verlieren.",
+      "Wir kommen gerade vom Thema ab.",
+      "Wir sollten das transparent machen.",
+      "Wir haben da einen großen Blumenstrauß an Themen.",
+      "Da müssen wir die Gremien einbinden.",
+      "Das ist auch eine Frage der Kultur.",
+      "Das ist ein Prozess.",
+      "Das ist ein Learning.",
+      "Da brauchen wir ein Konzept.",
+      "Können wir das bitte kurz bündeln?",
+      "Wir müssen da konsistent sein.",
+      "Da gibt es eine Vorgabe von oben.",
+      "Wir müssen das sauber dokumentieren.",
+      "Das ist eine Einzelfallentscheidung.",
+      "Wir müssen da nochmal drüber schlafen.",
+      "Das ist ein guter Impuls."
+    ];
+
+    // 12 Ausrufe/Anfänge – pro Monat einer (Systemdatum bestimmt den Monat)
+    const MONTH_OPENERS = [
+      "Bingo!",                    // Jan
+      "das ist jetzt nicht in Stein gemeißelt.",       // Feb
+      "Genau so!",                 // Mär
+      "Ich sag’s mal so…",         // Apr
+      "Kurzer Realitätscheck:",    // Mai
+      "Da gehe ich mit.",          // Jun
+      "Klassiker!",                // Jul
+      "Da bin ich raus.",          // Aug
+      "Nur mal in den Raum gestellt:", // Sep
+      "Spannender Punkt!",         // Okt
+      "Jetzt mal Butter bei die Fische:", // Nov
+      "Das ist ja herrlich!"       // Dez
+    ];
+
+    const gridEl = document.getElementById("grid");
+    const sizeEl = document.getElementById("size");
+    const statusPill = document.getElementById("statusPill");
+    const headlineEl = document.getElementById("headline");
+
+    function setMonthlyHeadline(){
+      const monthIdx = new Date().getMonth(); // 0..11
+      const opener = MONTH_OPENERS[monthIdx] || "Bingo!";
+      headlineEl.textContent = `Der Gewinner sagt heute: „${opener}“`;
+    }
+
+    function shuffle(arr){
+      const a = arr.slice();
+      for(let i=a.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function pickUnique(arr, n){
+      const s = shuffle(arr);
+      return s.slice(0, n);
+    }
+
+    function getCustoms(){
+      const c = [ "c1","c2","c3" ]
+        .map(id => document.getElementById(id).value.trim())
+        .filter(Boolean);
+
+      // genau 3 Felder: fehlende mit Platzhaltern auffüllen
+      while(c.length < 3) c.push("Name");
+      return c.slice(0,3);
+    }
+
+    // Auto-Schriftgrößen-Reduktion: reduziert Fontsize, bis Text in die Kachel passt
+    function fitTextToCell(cell){
+      const max = 13.5;
+      const min = 10.0;
+      const step = 0.5;
+
+      let size = max;
+      cell.style.fontSize = size + "px";
+
+      // Kleine Schleife: solange es überläuft, verkleinern
+      // (clientHeight/Width sind stabil, weil aspect-ratio fest ist)
+      while(size > min && (cell.scrollHeight > cell.clientHeight || cell.scrollWidth > cell.clientWidth)){
+        size -= step;
+        cell.style.fontSize = size + "px";
+      }
+    }
+
+    function fitAllCells(){
+      const cells = document.querySelectorAll(".cell");
+      cells.forEach(c => fitTextToCell(c));
+    }
+
+    function renderBoard(){
+      const size = parseInt(sizeEl.value, 10);
+      const total = size * size;
+
+      const customs = getCustoms();
+      const neededStandard = Math.max(0, total - customs.length);
+      const standard = pickUnique(BASE_PHRASES, neededStandard);
+
+      const all = shuffle(standard.concat(customs));
+
+      gridEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      gridEl.innerHTML = "";
+
+      all.forEach(text => {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.textContent = text;
+        cell.addEventListener("click", () => {
+          cell.classList.toggle("hit");
+          updateStatus();
+        });
+        gridEl.appendChild(cell);
+      });
+
+      updateStatus();
+
+      // Nach dem Rendern: Fonts anpassen (2 Ticks für sichere Layout-Maße)
+      requestAnimationFrame(() => requestAnimationFrame(() => fitAllCells()));
+    }
+
+    function clearMarks(){
+      document.querySelectorAll(".cell.hit").forEach(el => el.classList.remove("hit"));
+      updateStatus();
+    }
+
+    function updateStatus(){
+      const hits = document.querySelectorAll(".cell.hit").length;
+      const total = document.querySelectorAll(".cell").length;
+      statusPill.textContent = `Markiert: ${hits} / ${total}`;
+    }
+
+    document.getElementById("newBtn").addEventListener("click", renderBoard);
+    document.getElementById("clearBtn").addEventListener("click", clearMarks);
+    sizeEl.addEventListener("change", renderBoard);
+
+    // Wenn sich die Bildschirmgröße ändert, nochmal fitten (Rotation etc.)
+    window.addEventListener("resize", () => {
+      requestAnimationFrame(() => requestAnimationFrame(() => fitAllCells()));
+    });
+
+    // Initial
+    setMonthlyHeadline();
+    renderBoard();
+  </script>
+</body>
+</html>
